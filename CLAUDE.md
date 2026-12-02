@@ -83,7 +83,7 @@ Rules that matter when adding to it:
 
 ### Prospect database (`/admin/prospects`)
 
-Owner-only browser for the outbound prospect DB (targets, contacts with work emails, competitor customers). Data is a gzipped JSON snapshot built in `~/outbound-agent` (`scripts/export_web.py`) and copied into the data volume at `/data/prospects_snapshot.json.gz` by `~/outbound-agent/scripts/push_web.sh`. Served only via `require_admin`, `Cache-Control: no-store`. Tests: `tests/test_prospects.py`.
+Owner-only browser for the outbound prospect DB (targets, contacts with work emails, competitor customers). Data is a gzipped JSON snapshot built in `~/outbound-agent` (`scripts/export_web.py`) and copied into the data volume at `/data/prospects_snapshot.json.gz` by `~/outbound-agent/scripts/push_web.sh`. Access: the owner (`ALLOWED_EMAILS`) plus any Google-verified account from `PROSPECTS_DOMAINS` (default `bitmovin.com`) via `require_prospects_user`. Those domain accounts can sign in but `get_user()` returns None for them, so every other private route (portfolio, dashboard controls, `/auth/me`) stays owner-only. `Cache-Control: no-store`. Tests: `tests/test_prospects.py`.
 
 ## Deployment
 

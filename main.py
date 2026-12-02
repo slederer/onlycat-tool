@@ -61,16 +61,43 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo"
 
 
-def get_user(request: Request) -> dict | None:
-    """Read the signed session cookie and return user info or None."""
+# Google Workspace domains whose (verified) accounts may sign in to see the
+# prospect database at /admin/prospects. They get nothing else: every other
+# private route still requires an ALLOWED_EMAILS address via get_user().
+PROSPECTS_DOMAINS = [d.strip().lower() for d in os.environ.get("PROSPECTS_DOMAINS", "bitmovin.com").split(",") if d.strip()]
+
+
+def is_owner_email(email: str) -> bool:
+    allowed = [e.lower() for e in ALLOWED_EMAILS]
+    return not allowed or (email or "").lower() in allowed
+
+
+def is_prospects_email(email: str) -> bool:
+    email = (email or "").lower()
+    return is_owner_email(email) or ("@" in email and email.rsplit("@", 1)[1] in PROSPECTS_DOMAINS)
+
+
+def get_session(request: Request) -> dict | None:
+    """Read the signed session cookie, whoever it belongs to."""
     cookie = request.cookies.get("session")
     if not cookie:
         return None
     try:
-        data = signer.loads(cookie, max_age=86400 * 30)  # 30-day sessions
-        return data
+        return signer.loads(cookie, max_age=86400 * 30)  # 30-day sessions
     except Exception:
         return None
+
+
+def get_user(request: Request) -> dict | None:
+    """The signed-in owner (an ALLOWED_EMAILS address), or None.
+
+    Prospect-database users from PROSPECTS_DOMAINS also hold a session cookie,
+    but they are not users of anything else on the site.
+    """
+    data = get_session(request)
+    if data and is_owner_email(data.get("email", "")):
+        return data
+    return None
 
 
 def require_auth(request: Request) -> dict:
@@ -924,7 +951,8 @@ async def auth_callback(request: Request):
         userinfo = userinfo_resp.json()
 
     email = userinfo.get("email", "").lower()
-    if ALLOWED_EMAILS and email not in [e.lower() for e in ALLOWED_EMAILS]:
+    domain_ok = userinfo.get("verified_email") is True and is_prospects_email(email)
+    if ALLOWED_EMAILS and not is_owner_email(email) and not domain_ok:
         return HTMLResponse(
             "<h2>Access denied</h2><p>Your Google account is not authorized.</p>"
             f"<p>{email}</p><a href='/'>Back</a>",
@@ -1197,15 +1225,26 @@ PROSPECTS_SNAPSHOT = Path(os.environ.get("PROSPECTS_SNAPSHOT", "/data/prospects_
 @app.get("/admin/prospects", response_class=HTMLResponse)
 async def admin_prospects_page(request: Request):
     require_homepage_host(request)
-    if not get_user(request):
+    if not get_session(request):
         return RedirectResponse("/auth/login?next=/admin/prospects", status_code=302)
-    require_admin(request)
+    require_prospects_user(request)
     return templates.TemplateResponse(request, "prospects.html", site_context(request))
+
+
+def require_prospects_user(request: Request) -> dict:
+    """Owner or a verified account from PROSPECTS_DOMAINS (e.g. any @bitmovin.com)."""
+    require_homepage_host(request)
+    data = get_session(request)
+    if not data:
+        raise_unauthorized()
+    if not is_prospects_email(data.get("email", "")):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    return data
 
 
 @app.get("/api/admin/prospects")
 async def admin_prospects_data(request: Request):
-    require_admin(request)
+    require_prospects_user(request)
     if not PROSPECTS_SNAPSHOT.exists():
         raise HTTPException(status_code=404, detail="No snapshot uploaded yet")
     return Response(

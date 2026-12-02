@@ -16,6 +16,7 @@ def client(tmp_path, monkeypatch):
     snap.write_bytes(gzip.compress(json.dumps({"companies": [], "contacts": []}).encode()))
     monkeypatch.setattr(main, "PROSPECTS_SNAPSHOT", snap)
     monkeypatch.setattr(main, "ALLOWED_EMAILS", [OWNER])
+    monkeypatch.setattr(main, "PROSPECTS_DOMAINS", ["bitmovin.com"])
     return TestClient(main.app, base_url="https://slederer.com")
 
 
@@ -51,3 +52,23 @@ def test_not_served_on_dashboard_host(client):
     c = TestClient(main.app, base_url="https://oni.slederer.com")
     c.cookies.set("session", main.signer.dumps({"email": OWNER}))
     assert c.get("/admin/prospects", follow_redirects=False).status_code == 404
+
+
+def test_bitmovin_user_can_browse_prospects(client):
+    login(client, "colleague@bitmovin.com")
+    assert client.get("/api/admin/prospects").status_code == 200
+    assert client.get("/admin/prospects").status_code == 200
+
+
+def test_bitmovin_user_cannot_see_portfolio_or_dashboard_controls(client):
+    login(client, "colleague@bitmovin.com")
+    assert client.get("/api/admin/portfolio").status_code in (401, 403)
+    assert client.get("/admin", follow_redirects=False).status_code in (302, 401, 403)
+    assert client.get("/auth/me").json() is None
+
+
+def test_lookalike_domain_is_rejected(client):
+    login(client, "x@notbitmovin.com")
+    assert client.get("/api/admin/prospects").status_code == 403
+    login(client, "x@bitmovin.com.evil.io")
+    assert client.get("/api/admin/prospects").status_code == 403
