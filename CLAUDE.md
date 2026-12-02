@@ -81,6 +81,10 @@ Rules that matter when adding to it:
 
 `triage()` ranks companies by silence, distance from peak revenue, runway and events. It returns the *reasons* alongside each score; the UI always renders them, because an unexplained number is one nobody can argue with or trust.
 
+### Prospect database (`/admin/prospects`)
+
+Owner-only browser for the outbound prospect DB (targets, contacts with work emails, competitor customers). Data is a gzipped JSON snapshot built in `~/outbound-agent` (`scripts/export_web.py`) and copied into the data volume at `/data/prospects_snapshot.json.gz` by `~/outbound-agent/scripts/push_web.sh`. Served only via `require_admin`, `Cache-Control: no-store`. Tests: `tests/test_prospects.py`.
+
 ## Deployment
 
 Production runs on EC2 `i-059c9a5411e34d874` (us-east-2, `13.59.224.218`, user `ec2-user`, key `~/Downloads/onlycats.pem`) via `docker compose` (services `onlycat`, `nginx`, `certbot`). `fly.toml` is unused.

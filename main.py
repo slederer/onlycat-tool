@@ -1186,6 +1186,35 @@ async def admin_portfolio_save(company: str, request: Request):
     return row
 
 
+# --- Prospect database browser (owner only) ---
+# The snapshot is built in ~/outbound-agent (scripts/export_web.py) and copied
+# into the data volume by scripts/push_web.sh. It holds contact names and work
+# emails, so it is served only behind require_admin and never cached.
+
+PROSPECTS_SNAPSHOT = Path(os.environ.get("PROSPECTS_SNAPSHOT", "/data/prospects_snapshot.json.gz"))
+
+
+@app.get("/admin/prospects", response_class=HTMLResponse)
+async def admin_prospects_page(request: Request):
+    require_homepage_host(request)
+    if not get_user(request):
+        return RedirectResponse("/auth/login?next=/admin/prospects", status_code=302)
+    require_admin(request)
+    return templates.TemplateResponse(request, "prospects.html", site_context(request))
+
+
+@app.get("/api/admin/prospects")
+async def admin_prospects_data(request: Request):
+    require_admin(request)
+    if not PROSPECTS_SNAPSHOT.exists():
+        raise HTTPException(status_code=404, detail="No snapshot uploaded yet")
+    return Response(
+        PROSPECTS_SNAPSHOT.read_bytes(),
+        media_type="application/json",
+        headers={"Content-Encoding": "gzip", "Cache-Control": "no-store, private"},
+    )
+
+
 @app.delete("/api/admin/portfolio/{company}")
 async def admin_portfolio_clear(company: str, request: Request):
     """Clear tracking data. The company stays on the public site."""

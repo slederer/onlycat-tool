@@ -1,0 +1,318 @@
+{% extends "site_base.html" %}
+
+{% block title %}Prospect database{% endblock %}
+{% block description %}Private prospect database.{% endblock %}
+{% block og %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block page_styles %}
+<style>
+  .p-head { padding: 40px 0 16px; border-bottom: 1px solid var(--border); }
+  .p-head h1 { font-size: 30px; letter-spacing: -0.02em; }
+  .p-sub { color: var(--muted); margin-top: 8px; font-size: 14px; }
+  .tabs { display: flex; gap: 4px; margin: 20px 0 8px; border-bottom: 1px solid var(--border); }
+  .tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+         font: inherit; font-size: 14px; padding: 8px 12px; cursor: pointer; }
+  .tab[aria-selected=true] { color: var(--text); border-bottom-color: var(--blue); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px;
+           background: var(--border); border: 1px solid var(--border); border-radius: var(--r);
+           overflow: hidden; margin: 20px 0; }
+  .stat { background: var(--bg); padding: 14px 16px; }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); }
+  .stat-value { font-size: 22px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 16px 0 10px; }
+  .toolbar input[type=search] { flex: 1; min-width: 200px; }
+  .toolbar select { width: auto; }
+  input, select { background: var(--bg-soft); color: var(--text); border: 1px solid var(--border);
+                  border-radius: 6px; padding: 7px 9px; font: inherit; font-size: 13px; }
+  input:focus, select:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+  label.chk { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint);
+       cursor: pointer; white-space: nowrap; user-select: none; position: sticky; top: 0; background: var(--bg); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: var(--bg-soft); }
+  tr.clickable { cursor: pointer; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .chip { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; margin: 1px 2px 1px 0;
+          border: 1px solid var(--border-strong); white-space: nowrap; }
+  .chip.bitmovin { border-color: var(--blue); color: var(--blue); }
+  .chip.mediaseer { border-color: var(--violet); color: var(--violet); }
+  .chip.quicly { border-color: var(--green); color: var(--green); }
+  .chip.p1 { font-weight: 600; }
+  .vendors { max-width: 280px; }
+  .pager { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin: 10px 0 40px;
+           font-size: 13px; color: var(--muted); }
+  .pager button, .linkbtn { background: var(--bg-soft); color: var(--text); border: 1px solid var(--border);
+                  border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  .detail { border: 1px solid var(--border-strong); border-radius: var(--r); padding: 16px 18px; margin: 8px 0 16px;
+            background: var(--surface); }
+  .detail h3 { font-size: 18px; margin-bottom: 4px; }
+  .detail .meta { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  a { color: var(--blue); }
+  .hidden { display: none; }
+  .bar { height: 4px; background: var(--blue); border-radius: 2px; margin-top: 4px; }
+</style>
+{% endblock %}
+
+{% block nav_links %}<a class="nav-anchor" href="/admin">Portfolio</a> <a class="nav-anchor" href="/">Site</a>{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="p-head">
+    <h1>Prospect database</h1>
+    <p class="p-sub">Bitmovin, Mediaseer and Quicly targets, contacts and competitor customers.
+      Private. <span id="gen"></span></p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button class="tab" role="tab" data-tab="competitors" aria-selected="false">Competitors</button>
+    <button class="tab" role="tab" data-tab="companies" aria-selected="false">Companies</button>
+    <button class="tab" role="tab" data-tab="contacts" aria-selected="false">Contacts</button>
+  </nav>
+
+  <p id="loading" class="muted">Loading…</p>
+
+  <!-- Overview -->
+  <section id="tab-overview" class="hidden">
+    <div class="stats" id="totals"></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Product</th><th class="num">Targets</th><th class="num">Priority 1–2</th><th class="num">Priority 1</th>
+        <th class="num">Accounts with contact</th><th class="num">Contacts</th><th class="num">Tech/product</th>
+        <th class="num">With email</th><th class="num">Accounts with email</th></tr></thead>
+      <tbody id="prod-rows"></tbody>
+    </table></div>
+    <p class="muted small" style="margin:10px 0 30px">Contacts exclude low-confidence and departed people. Companies can be targets for several products, so contacts are counted under each.</p>
+    <h2 style="font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:10px">Top competitors by product</h2>
+    <div class="stats" id="top-comp" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"></div>
+  </section>
+
+  <!-- Competitors -->
+  <section id="tab-competitors" class="hidden">
+    <div class="toolbar">
+      <input type="search" id="c-q" placeholder="Search vendor…">
+      <select id="c-group"><option value="">All groups</option><option>bitmovin</option><option>mediaseer</option>
+        <option>quicly</option><option>web scan</option><option>other</option></select>
+      <label class="chk"><input type="checkbox" id="c-min"> 5+ customers only</label>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th data-k="vendor">Vendor</th><th data-k="group">Group</th><th>Categories</th><th class="num" data-k="n">Companies</th></tr></thead>
+      <tbody id="c-rows"></tbody>
+    </table></div>
+    <p class="muted small" style="margin:10px 0 40px">Click a vendor to see the companies that use it. "web scan" = detected on the company website; other groups = researched evidence.</p>
+  </section>
+
+  <!-- Companies -->
+  <section id="tab-companies" class="hidden">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search company, domain, country, vendor, trigger…">
+      <select id="f-prod"><option value="">All products</option><option>bitmovin</option><option>mediaseer</option><option>quicly</option></select>
+      <select id="f-prio"><option value="">Any priority</option><option value="1">Priority 1</option><option value="2">Priority 1–2</option><option value="3">Priority 1–3</option></select>
+      <select id="f-region"><option value="">All regions</option></select>
+      <input type="search" id="f-vendor" placeholder="Uses vendor…" style="width:150px">
+      <label class="chk"><input type="checkbox" id="f-email"> has email</label>
+      <label class="chk"><input type="checkbox" id="f-nocrm"> not in CRM pipeline</label>
+      <button class="linkbtn" id="csv">Download CSV</button>
+    </div>
+    <div id="detail"></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th data-k="1">Company</th><th data-k="3">Country</th><th data-k="6">Products</th>
+        <th>Competitors</th><th data-k="8">CRM</th><th class="num" data-k="9">Contacts</th><th class="num" data-k="10">Emails</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div class="pager"><span id="count"></span><button id="prev">←</button><span id="page"></span><button id="next">→</button></div>
+  </section>
+
+  <!-- Contacts -->
+  <section id="tab-contacts" class="hidden">
+    <div class="toolbar">
+      <input type="search" id="k-q" placeholder="Search name, title, company…">
+      <select id="k-prod"><option value="">All products</option><option>bitmovin</option><option>mediaseer</option><option>quicly</option></select>
+      <select id="k-role"><option value="">All roles</option></select>
+      <label class="chk"><input type="checkbox" id="k-email" checked> has email</label>
+      <label class="chk"><input type="checkbox" id="k-p12"> priority 1–2 accounts</label>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Title</th><th>Company</th><th>Role</th><th>Email</th><th>LinkedIn</th></tr></thead>
+      <tbody id="k-rows"></tbody>
+    </table></div>
+    <div class="pager"><span id="k-count"></span><button id="k-prev">←</button><span id="k-page"></span><button id="k-next">→</button></div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => (n ?? 0).toLocaleString("en-US");
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+const PAGE = 100;
+let D, byId = new Map(), contactsBy = new Map();
+let cSort = {k: "n", dir: -1}, sort = {k: 9, dir: -1}, page = 0, kPage = 0;
+
+function chips(segs) {
+  return (segs || "").split(" ").filter(Boolean).map(s => {
+    const [p, pr] = s.split(":");
+    return `<span class="chip ${esc(p)} ${pr === "1" ? "p1" : ""}">${esc(p)} P${esc(pr)}</span>`;
+  }).join("");
+}
+function bestPrio(segs, prod) {
+  let best = 9;
+  for (const s of (segs || "").split(" ")) { const [p, pr] = s.split(":"); if (pr && (!prod || p === prod)) best = Math.min(best, +pr); }
+  return best;
+}
+
+function showTab(t) {
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  ["overview", "competitors", "companies", "contacts"].forEach(x => $("tab-" + x).classList.toggle("hidden", x !== t));
+  history.replaceState(null, "", "#" + t);
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+function renderOverview() {
+  const t = D.summary.totals;
+  $("totals").innerHTML = [["Companies", t.companies], ["Active", t.active], ["Contacts", t.contacts],
+    ["With email", t.contacts_with_email], ["Competitor signals", t.signals], ["Companies with signal", t.companies_with_signal]]
+    .map(([l, v]) => `<div class="stat"><div class="stat-label">${l}</div><div class="stat-value">${fmt(v)}</div></div>`).join("");
+  $("prod-rows").innerHTML = ["bitmovin", "mediaseer", "quicly"].map(p => {
+    const r = D.summary.products[p] || {};
+    return `<tr><td><span class="chip ${p}">${p}</span></td>` +
+      ["targets", "p1_2", "p1", "with_contact", "contacts", "tech_contacts", "with_email", "companies_with_email"]
+        .map(k => `<td class="num">${fmt(r[k])}</td>`).join("") + "</tr>";
+  }).join("");
+  $("top-comp").innerHTML = ["bitmovin", "mediaseer", "quicly", "web scan"].map(g => {
+    const top = D.competitors.filter(c => c.group === g).slice(0, 10);
+    const max = Math.max(1, ...top.map(c => c.n));
+    return `<div class="stat"><div class="stat-label">${esc(g)}</div>` + top.map(c =>
+      `<div class="small" style="margin-top:8px;display:flex;justify-content:space-between"><a href="#" data-vendor="${esc(c.vendor)}">${esc(c.vendor)}</a><span class="muted">${fmt(c.n)}</span></div><div class="bar" style="width:${(c.n / max * 100).toFixed(0)}%"></div>`).join("") + "</div>";
+  }).join("");
+}
+
+function renderCompetitors() {
+  const q = $("c-q").value.toLowerCase(), g = $("c-group").value, min = $("c-min").checked;
+  const rows = D.competitors.filter(c => (!q || c.vendor.toLowerCase().includes(q)) && (!g || c.group === g) && (!min || c.n >= 5))
+    .sort((a, b) => cSort.k === "n" ? (a.n - b.n) * cSort.dir : String(a[cSort.k]).localeCompare(String(b[cSort.k])) * cSort.dir);
+  $("c-rows").innerHTML = rows.slice(0, 500).map(c =>
+    `<tr class="clickable" data-vendor="${esc(c.vendor)}"><td>${esc(c.vendor)}</td><td>${esc(c.group)}</td><td class="muted small">${esc(c.categories.join(", "))}</td><td class="num">${fmt(c.n)}</td></tr>`).join("");
+}
+document.querySelector("#tab-competitors thead").onclick = e => {
+  const k = e.target.dataset.k; if (!k) return;
+  cSort = {k, dir: cSort.k === k ? -cSort.dir : (k === "n" ? -1 : 1)}; renderCompetitors();
+};
+document.addEventListener("click", e => {
+  const v = e.target.closest("[data-vendor]"); if (!v) return;
+  e.preventDefault(); $("f-vendor").value = v.dataset.vendor; page = 0; renderCompanies(); showTab("companies");
+});
+
+function filtered() {
+  const q = $("q").value.toLowerCase().trim(), prod = $("f-prod").value, prio = +$("f-prio").value || 0;
+  const region = $("f-region").value, vendor = $("f-vendor").value.toLowerCase().trim();
+  const email = $("f-email").checked, nocrm = $("f-nocrm").checked;
+  return D.companies.filter(c => {
+    if (prod && !c[6].includes(prod + ":")) return false;
+    if (prio && bestPrio(c[6], prod) > prio) return false;
+    if (region && c[4] !== region) return false;
+    if (vendor && !c[7].toLowerCase().includes(vendor)) return false;
+    if (email && !c[10]) return false;
+    if (nocrm && /customer|opportunity/i.test(c[8])) return false;
+    if (q && ![c[1], c[2], c[3], c[7], c[11], c[5]].join(" ").toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+function renderCompanies() {
+  const k = sort.k, rows = filtered().sort((a, b) => {
+    const x = a[k], y = b[k];
+    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir;
+  });
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)); page = Math.min(page, pages - 1);
+  $("count").textContent = `${fmt(rows.length)} companies`;
+  $("page").textContent = `${page + 1} / ${pages}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+  $("rows").innerHTML = rows.slice(page * PAGE, page * PAGE + PAGE).map(c =>
+    `<tr class="clickable" data-id="${c[0]}"><td><b>${esc(c[1])}</b><div class="muted small">${esc(c[2])}</div></td>
+     <td class="small">${esc(c[3])}<div class="muted">${esc(c[4])}</div></td><td>${chips(c[6])}</td>
+     <td class="small vendors">${esc(c[7]).split(",").slice(0, 6).join(", ")}${c[7].split(",").length > 6 ? "…" : ""}</td>
+     <td class="small">${esc(c[8])}</td><td class="num">${c[9]}</td><td class="num">${c[10]}</td></tr>`).join("");
+  window._rows = rows;
+}
+$("rows").onclick = e => {
+  const tr = e.target.closest("tr[data-id]"); if (!tr) return;
+  const c = byId.get(+tr.dataset.id), people = contactsBy.get(c[0]) || [];
+  $("detail").innerHTML = `<div class="detail"><div style="display:flex;justify-content:space-between"><h3>${esc(c[1])}</h3><button class="linkbtn" id="close">Close</button></div>
+    <div class="meta">${c[2] ? `<a href="https://${esc(c[2])}" target="_blank" rel="noopener">${esc(c[2])}</a> · ` : ""}${esc(c[3])} · ${esc(c[5])} ${c[8] ? "· CRM: " + esc(c[8]) : ""}</div>
+    <div>${chips(c[6])}</div>
+    ${c[7] ? `<p class="small" style="margin-top:8px"><span class="muted">Competitors / stack:</span> ${esc(c[7])}</p>` : ""}
+    ${c[11] ? `<p class="small" style="margin-top:6px"><span class="muted">Latest trigger:</span> ${esc(c[11])}</p>` : ""}
+    <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Name</th><th>Title</th><th>Role</th><th>Email</th><th>LinkedIn</th><th>Conf.</th></tr></thead><tbody>
+    ${people.map(p => `<tr><td>${esc(p[1])}</td><td class="small">${esc(p[2])}</td><td class="small muted">${esc(p[3])}</td>
+      <td class="small">${p[4] ? `<a href="mailto:${esc(p[4])}">${esc(p[4])}</a>` : ""}</td>
+      <td class="small">${safeUrl(p[5]) ? `<a href="${esc(p[5])}" target="_blank" rel="noopener">profile</a>` : ""}</td><td class="small muted">${esc(p[6])}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No contacts yet</td></tr>`}
+    </tbody></table></div></div>`;
+  $("close").onclick = () => $("detail").innerHTML = "";
+  $("detail").scrollIntoView({behavior: "smooth", block: "nearest"});
+};
+document.querySelector("#tab-companies thead").onclick = e => {
+  const k = e.target.dataset.k; if (k === undefined) return;
+  sort = {k: +k, dir: sort.k === +k ? -sort.dir : (+k >= 9 ? -1 : 1)}; renderCompanies();
+};
+["q", "f-prod", "f-prio", "f-region", "f-vendor", "f-email", "f-nocrm"].forEach(id => $(id).addEventListener("input", () => { page = 0; renderCompanies(); }));
+$("prev").onclick = () => { page--; renderCompanies(); };
+$("next").onclick = () => { page++; renderCompanies(); };
+$("csv").onclick = () => {
+  const head = ["company", "domain", "country", "region", "type", "products", "competitors", "crm", "contacts", "emails", "latest_trigger"];
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [head.join(",")].concat((window._rows || []).map(c => [c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11]].map(q).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], {type: "text/csv"}));
+  a.download = "prospects.csv"; a.click();
+};
+
+function renderContacts() {
+  const q = $("k-q").value.toLowerCase().trim(), prod = $("k-prod").value, role = $("k-role").value;
+  const email = $("k-email").checked, p12 = $("k-p12").checked;
+  const rows = D.contacts.filter(p => {
+    const c = byId.get(p[0]); if (!c) return false;
+    if (email && !p[4]) return false;
+    if (role && p[3] !== role) return false;
+    if (prod && !c[6].includes(prod + ":")) return false;
+    if (p12 && bestPrio(c[6], prod) > 2) return false;
+    if (q && ![p[1], p[2], c[1]].join(" ").toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)); kPage = Math.min(kPage, pages - 1);
+  $("k-count").textContent = `${fmt(rows.length)} contacts`;
+  $("k-page").textContent = `${kPage + 1} / ${pages}`;
+  $("k-prev").disabled = kPage === 0; $("k-next").disabled = kPage >= pages - 1;
+  $("k-rows").innerHTML = rows.slice(kPage * PAGE, kPage * PAGE + PAGE).map(p => {
+    const c = byId.get(p[0]);
+    return `<tr><td>${esc(p[1])}</td><td class="small">${esc(p[2])}</td><td class="small">${esc(c[1])} ${chips(c[6])}</td>
+      <td class="small muted">${esc(p[3])}</td><td class="small">${p[4] ? `<a href="mailto:${esc(p[4])}">${esc(p[4])}</a>` : ""}</td>
+      <td class="small">${safeUrl(p[5]) ? `<a href="${esc(p[5])}" target="_blank" rel="noopener">profile</a>` : ""}</td></tr>`;
+  }).join("");
+}
+["k-q", "k-prod", "k-role", "k-email", "k-p12"].forEach(id => $(id).addEventListener("input", () => { kPage = 0; renderContacts(); }));
+$("k-prev").onclick = () => { kPage--; renderContacts(); };
+$("k-next").onclick = () => { kPage++; renderContacts(); };
+["c-q", "c-group", "c-min"].forEach(id => $(id).addEventListener("input", renderCompetitors));
+
+fetch("/api/admin/prospects", {credentials: "same-origin"}).then(r => {
+  if (!r.ok) throw new Error(r.status === 404 ? "No snapshot uploaded yet." : "Could not load data (" + r.status + ").");
+  return r.json();
+}).then(d => {
+  D = d;
+  D.companies.forEach(c => byId.set(c[0], c));
+  D.contacts.forEach(p => { if (!contactsBy.has(p[0])) contactsBy.set(p[0], []); contactsBy.get(p[0]).push(p); });
+  $("gen").textContent = "Snapshot " + d.generated + ".";
+  const regions = [...new Set(D.companies.map(c => c[4]).filter(Boolean))].sort();
+  $("f-region").innerHTML += regions.map(r => `<option>${esc(r)}</option>`).join("");
+  const roles = [...new Set(D.contacts.map(p => p[3]).filter(Boolean))].sort();
+  $("k-role").innerHTML += roles.map(r => `<option>${esc(r)}</option>`).join("");
+  $("loading").remove();
+  renderOverview(); renderCompetitors(); renderCompanies(); renderContacts();
+  showTab((location.hash || "#overview").slice(1).replace(/[^a-z]/g, "") || "overview");
+}).catch(err => { $("loading").textContent = err.message; });
+</script>
+{% endblock %}
