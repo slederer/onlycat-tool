@@ -558,3 +558,12 @@ async def test_denied_email_is_html_escaped(client, monkeypatch):
     assert resp.status_code == 403
     assert "<script>" not in resp.text
     assert "&lt;script&gt;" in resp.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/", "/projects"])
+async def test_site_pages_carry_cloudflare_web_analytics(site_client, path):
+    resp = await site_client.get(path)
+    assert resp.status_code == 200
+    assert "static.cloudflareinsights.com/beacon.min.js" in resp.text
+    assert "09feeef749654e9188858177c1b51809" in resp.text

@@ -101,7 +101,7 @@ curl -s https://slederer.com/ | grep mailto   # verify
 - Security group `sg-04567111e23b12f88` allows 80/443 **only from Cloudflare ranges** (`cloudflare-ips-v4.txt` / `-v6.txt`); SSH 22 key-only.
 - nginx: `server_tokens off`, catch-all server drops unknown hosts / bare-IP requests (444, TLS handshake rejected), `security-headers.conf` (HSTS, nosniff, frame, referrer, permissions), `cloudflare-realip.conf` logs the real client IP from `CF-Connecting-IP`. Refresh both IP lists if Cloudflare changes ranges.
 - App: no public `/docs`, `/redoc`, `/openapi.json`; session cookie is `Secure; HttpOnly; SameSite=Lax`. Read-only cat data (`/share`, `/api/analytics`, `/api/status`, `/api/alerts`, `/api/schedules`, `/api/annotations`, `/ws`) is intentionally public; every write route calls `require_auth`.
-- Analytics: Cloudflare Web Analytics (auto-injected beacon at the edge, no code in this repo).
+- Analytics: Cloudflare Web Analytics beacon in `templates/site_base.html` (personal site only; cookieless; site token is public). Zone auto-injection exists but was not injecting, so the snippet is explicit. Dashboard: Cloudflare → Analytics & Logs → Web Analytics → slederer.com.
 
 Email: `requests@slederer.com` (shown on site) and `stefan@slederer.com` forward to Gmail via Cloudflare Email Routing (configured in Cloudflare, not in this repo).
 
