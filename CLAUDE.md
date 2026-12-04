@@ -95,6 +95,14 @@ ssh -i ~/Downloads/onlycats.pem ec2-user@13.59.224.218 \
 curl -s https://slederer.com/ | grep mailto   # verify
 ```
 
+### Edge & hardening
+
+- `slederer.com`, `www` and `oni` are proxied through Cloudflare (orange cloud) with a per-host **Full (strict)** SSL configuration rule (the zone default is still Flexible for other subdomains — don't rely on it). The origin keeps its Let's Encrypt cert (certbot HTTP-01 webroot; the ACME path is also served on 443).
+- Security group `sg-04567111e23b12f88` allows 80/443 **only from Cloudflare ranges** (`cloudflare-ips-v4.txt` / `-v6.txt`); SSH 22 key-only.
+- nginx: `server_tokens off`, catch-all server drops unknown hosts / bare-IP requests (444, TLS handshake rejected), `security-headers.conf` (HSTS, nosniff, frame, referrer, permissions), `cloudflare-realip.conf` logs the real client IP from `CF-Connecting-IP`. Refresh both IP lists if Cloudflare changes ranges.
+- App: no public `/docs`, `/redoc`, `/openapi.json`; session cookie is `Secure; HttpOnly; SameSite=Lax`. Read-only cat data (`/share`, `/api/analytics`, `/api/status`, `/api/alerts`, `/api/schedules`, `/api/annotations`, `/ws`) is intentionally public; every write route calls `require_auth`.
+- Analytics: Cloudflare Web Analytics (auto-injected beacon at the edge, no code in this repo).
+
 Email: `requests@slederer.com` (shown on site) and `stefan@slederer.com` forward to Gmail via Cloudflare Email Routing (configured in Cloudflare, not in this repo).
 
 ## OnlyCat Cloud API

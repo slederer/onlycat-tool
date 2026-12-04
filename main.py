@@ -4,6 +4,7 @@ import asyncio
 import csv
 import dataclasses
 import io
+import html
 import json
 import logging
 import math
@@ -891,7 +892,8 @@ async def lifespan(app: FastAPI):
     await store.close()
 
 
-app = FastAPI(lifespan=lifespan)
+# No public API explorer: /docs, /redoc and /openapi.json advertised every route to scanners.
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 app.mount("/mcp", mcp_server.streamable_http_app())
 
@@ -955,7 +957,7 @@ async def auth_callback(request: Request):
     if ALLOWED_EMAILS and not is_owner_email(email) and not domain_ok:
         return HTMLResponse(
             "<h2>Access denied</h2><p>Your Google account is not authorized.</p>"
-            f"<p>{email}</p><a href='/'>Back</a>",
+            f"<p>{html.escape(email)}</p><a href='/'>Back</a>",
             status_code=403,
         )
 
@@ -968,7 +970,7 @@ async def auth_callback(request: Request):
     response = RedirectResponse(safe_next(request.query_params.get("state")) or "/")
     response.set_cookie(
         "session", cookie_value,
-        httponly=True, samesite="lax", max_age=86400 * 30,
+        httponly=True, secure=True, samesite="lax", max_age=86400 * 30,
         domain=".slederer.com",
     )
     return response

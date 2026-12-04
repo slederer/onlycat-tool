@@ -497,3 +497,64 @@ class TestIncubatorNextRound:
         assert inc.next_round in resp.text
         for link in inc.next_round_links:
             assert link.url in resp.text
+
+
+# --- Security hardening ---------------------------------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+async def test_api_explorer_not_public(client, path):
+    resp = await client.get(path)
+    assert resp.status_code == 404
+
+
+class _FakeResp:
+    def __init__(self, status, data):
+        self.status_code = status
+        self._data = data
+
+    def json(self):
+        return self._data
+
+
+class _FakeGoogle:
+    def __init__(self, userinfo):
+        self.userinfo = userinfo
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def post(self, *a, **kw):
+        return _FakeResp(200, {"access_token": "t"})
+
+    async def get(self, *a, **kw):
+        return _FakeResp(200, self.userinfo)
+
+
+@pytest.mark.asyncio
+async def test_session_cookie_is_secure_httponly(client, monkeypatch):
+    import main
+    monkeypatch.setattr(main, "ALLOWED_EMAILS", ["owner@example.com"])
+    monkeypatch.setattr(main.httpx, "AsyncClient",
+                        lambda *a, **kw: _FakeGoogle({"email": "owner@example.com", "verified_email": True}))
+    resp = await client.get("/auth/callback?code=x")
+    cookie = resp.headers["set-cookie"].lower()
+    assert "session=" in cookie
+    assert "secure" in cookie
+    assert "httponly" in cookie
+    assert "samesite=lax" in cookie
+
+
+@pytest.mark.asyncio
+async def test_denied_email_is_html_escaped(client, monkeypatch):
+    import main
+    monkeypatch.setattr(main, "ALLOWED_EMAILS", ["owner@example.com"])
+    monkeypatch.setattr(main.httpx, "AsyncClient",
+                        lambda *a, **kw: _FakeGoogle({"email": "<script>x</script>@evil.com", "verified_email": False}))
+    resp = await client.get("/auth/callback?code=x")
+    assert resp.status_code == 403
+    assert "<script>" not in resp.text
+    assert "&lt;script&gt;" in resp.text
