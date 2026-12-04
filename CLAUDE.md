@@ -92,7 +92,7 @@ Production runs on EC2 `i-059c9a5411e34d874` (us-east-2, `13.59.224.218`, user `
 ```bash
 ssh -i ~/Downloads/onlycats.pem ec2-user@13.59.224.218 \
   'cd ~/onlycat-tool && git pull --ff-only && docker compose up -d --build onlycat'
-curl -s https://slederer.com/ | grep mailto   # verify
+curl -s https://slederer.com/ | grep -c cloudflareinsights   # verify (mailto is rewritten by Cloudflare Email Obfuscation)
 ```
 
 ### Edge & hardening
