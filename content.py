@@ -22,7 +22,8 @@ ACCENTS = {
     "blue", "purple", "green", "orange", "cyan", "red", "yellow", "pink", "indigo",
 }
 
-COMPANY_STATUSES = {"active", "exited", "acquired", "dead"}
+# "public" = IPOed: listed, but still held, so it is not an exit.
+COMPANY_STATUSES = {"active", "public", "exited", "acquired", "dead"}
 COHORT_STATUSES = {"completed", "running", "open"}
 
 # Keep blurbs to one line so cards stay uniform. Enforced by tests.
@@ -281,7 +282,7 @@ PORTFOLIO: tuple[Company, ...] = (
 
     # --- direct angel investments, roughly largest first ---
     Company("SpaceX", "Orbital launch and satellite internet.",
-            url="https://www.spacex.com", sector="Space", accent="blue"),
+            url="https://www.spacex.com", sector="Space", status="public", accent="blue"),
     Company("Mistral", "Open-weight frontier AI models, built in Europe.",
             url="https://mistral.ai", sector="AI", accent="orange"),
     Company("crate", "Distributed SQL database for real-time machine data.",

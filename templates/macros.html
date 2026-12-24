@@ -25,7 +25,7 @@
 
 
 {# A visible pill for anything other than an active company. #}
-{% macro status_badge(c) %}{% if c.status in ("exited", "acquired", "dead") %}<span class="co-badge co-badge-{{ c.status }}">{{ c.status|capitalize }}</span>{% endif %}{% endmacro %}
+{% macro status_badge(c) %}{% if c.status == "public" %}<span class="co-badge co-badge-public">IPO</span>{% elif c.status in ("exited", "acquired", "dead") %}<span class="co-badge co-badge-{{ c.status }}">{{ c.status|capitalize }}</span>{% endif %}{% endmacro %}
 
 
 {# One line in the angel list: name, what it does, sector. #}

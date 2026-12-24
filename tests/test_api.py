@@ -567,3 +567,15 @@ async def test_site_pages_carry_cloudflare_web_analytics(site_client, path):
     assert resp.status_code == 200
     assert "static.cloudflareinsights.com/beacon.min.js" in resp.text
     assert "09feeef749654e9188858177c1b51809" in resp.text
+
+
+async def test_spacex_shows_ipo_badge(site_client):
+    from content import PORTFOLIO
+    assert next(c for c in PORTFOLIO if c.name == "SpaceX").status == "public"
+    resp = await site_client.get("/")
+    assert 'co-badge-public">IPO</span>' in resp.text
+
+
+async def test_public_status_is_tracked_not_resolved(store):
+    import portfolio_store
+    assert "public" in portfolio_store.STATUSES

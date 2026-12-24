@@ -24,7 +24,7 @@ DB_PATH = Path(os.environ.get("DB_PATH", Path(__file__).parent / "onlycat_events
 # Mirrors content.COMPANY_STATUSES, plus "unknown" — the honest default for a
 # company that has not been looked at yet. content.py defaults to "active",
 # which is how all 41 ended up claiming to be alive on the public page.
-STATUSES = ("unknown", "active", "exited", "acquired", "dead")
+STATUSES = ("unknown", "active", "public", "exited", "acquired", "dead")
 
 INSTRUMENTS = ("SAFE", "Priced equity", "Convertible note", "Secondary", "Other")
 
