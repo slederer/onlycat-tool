@@ -357,6 +357,8 @@ PORTFOLIO: tuple[Company, ...] = (
             url="https://verdictmachine.com", sector="Security", accent="green"),
     Company("Northscope", "AI agents for controlling and accounting in European industry.",
             url="https://northscope.at", sector="Fintech", accent="blue"),
+    Company("Fonio", "AI phone assistants that answer and handle calls for businesses.",
+            url="https://fonio.ai", sector="AI", accent="purple"),
 )
 
 

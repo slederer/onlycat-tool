@@ -83,6 +83,9 @@ ROWS = [
     # EUR 10,000 convertible loan (Maetch VC-led pre-seed), CLA dated
     # 12 Nov 2026. Stored as currency EUR in production; this table is USD-only.
     ("Northscope",         10000,  "2026-11-01", False),
+    # EUR 7,500, added Dec 2026; month is when Stefan reported it, exact date
+    # not given. Stored as currency EUR in production.
+    ("Fonio",               7500,  "2026-12-01", True),
 ]
 
 # Stefan's spelling -> the site's. Keeps his list pasteable as-is.
